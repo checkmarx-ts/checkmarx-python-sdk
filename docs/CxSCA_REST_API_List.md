@@ -22,7 +22,12 @@
     - get_warnings_of_a_scan
     - ignore_a_vulnerability_for_a_specific_package_and_project
     - undo_the_ignore_state_of_an_ignored_vulnerability
-    - get_scan_reports
+    - get_scan_reports  (synchronous; large scans can fail with 504 after ~29s, prefer the export functions below)
+    - export_scan_report  (create + wait + download in one call; ScanReportPdf/Json/Xml/Csv or SBOM formats)
+    - create_scan_report_export
+    - get_scan_report_export_status
+    - wait_for_scan_report_export
+    - download_scan_report_export
 
 4. Settings    
     - get_settings_for_a_specific_project

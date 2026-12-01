@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in  this file.
 
+1.9.6 - 2026-12-01
+* [Add] CxScaApiSDK.Sca.create_scan_report_export / get_scan_report_export_status / wait_for_scan_report_export / download_scan_report_export / export_scan_report (module-level functions too) -- asynchronous scan report export for standalone SCA via POST /export/requests, polling, then GET /export/requests/{exportId}/download. Supports ScanReportPdf/Json/Xml/Csv plus the SBOM formats (previously only create_sbom_report with the 3 SBOM formats), optional streaming to a file, a poll deadline, and the same exportParameters DTOs as CxOne.ReportAPI.create_sca_scan_report. This is the fix for `get_scan_reports` failing with "504 Endpoint request timed out" on large scans: that synchronous endpoint is cut off by the API gateway after ~29 seconds regardless of client timeout or retries.
+* [Fix] CxScaApiSDK.Sca.get_sbom_supported_file_formats requested the relative URL "export/file-formats" without the server base URL, so it could not work; it now uses `{base_url}/export/file-formats`.
+
 1.9.5 - 2026-11-27
 * [Change] CxLinkAPI.get_link (GET /api/v1/link/links/{id}) now returns the new CxLink dataclass (id, name, description, private_url, link_url, state, client_type, client_version, client_private_url, created_at) instead of a raw dict, consistent with other typed endpoints. Callers indexing the result as a dict should switch to attribute access. The other link methods are unchanged.
 * [Add] DiscoveryAPI.get_orgs_coverage (GET /api/discovery/v2/orgs/coverage) -- repository import coverage per SCM instance and organization (repo counts, imported counts, KPI percentage, onPrem), returned as ScmCoverage/OrgCoverage dataclasses. The route is not in the published Swagger; response shape taken from the Checkmarx One UI's own call.
