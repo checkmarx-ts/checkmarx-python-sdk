@@ -3,8 +3,25 @@ from CheckmarxPythonSDK.CxScaApiSDK.config import construct_configuration
 from typing import List, Union
 from httpx import Response
 import json
+import logging
 import os
+import time
+from dataclasses import asdict, is_dataclass
 from CheckmarxPythonSDK.utilities.compat import NO_CONTENT, OK, CREATED, ACCEPTED
+from CheckmarxPythonSDK.CxOne.dto import ExportParametersSbom, ExportParametersScanReport
+
+logger = logging.getLogger(__name__)
+
+# POST /export/requests fileFormat values and which exportParameters shape each expects.
+SCA_EXPORT_SBOM_FILE_FORMATS = {"CycloneDxJson", "CycloneDxXml", "SpdxJson"}
+SCA_EXPORT_SCAN_REPORT_FILE_FORMATS = {
+    "ScanReportJson", "ScanReportXml", "ScanReportCsv", "ScanReportPdf",
+}
+SCA_EXPORT_FILE_FORMATS = (
+    SCA_EXPORT_SBOM_FILE_FORMATS
+    | SCA_EXPORT_SCAN_REPORT_FILE_FORMATS
+    | {"RemediatedPackagesJson", "RemediatedPackages"}
+)
 
 agent_headers = {
     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -1918,11 +1935,142 @@ class Sca(object):
 
     def get_sbom_supported_file_formats(self) -> dict:
         result = None
-        url = f"export/file-formats"
+        url = f"{self.base_url}/export/file-formats"
         response = self.api_client.call_api("GET", url)
         if response.status_code == OK:
             result = response.json()
         return result
+
+    def create_scan_report_export(
+        self,
+        scan_id: str,
+        file_format: str = "ScanReportPdf",
+        export_parameters: Union[
+            ExportParametersSbom, ExportParametersScanReport, dict
+        ] = None,
+    ) -> str:
+        """POST /export/requests -- request a scan report (or SBOM) export asynchronously.
+
+        Unlike get_scan_reports (a synchronous GET that the API gateway cuts off with
+        "504 Endpoint request timed out" after about 29 seconds when the report is big,
+        e.g. a PDF for ~1000 packages), this returns immediately with an export id.
+        Poll with get_scan_report_export_status / wait_for_scan_report_export and fetch
+        with download_scan_report_export, or do all three with export_scan_report.
+
+        Args:
+            scan_id (str):
+            file_format (str): ScanReportPdf (default), ScanReportJson, ScanReportXml,
+                ScanReportCsv, CycloneDxJson, CycloneDxXml, SpdxJson, RemediatedPackagesJson
+                or RemediatedPackages.
+            export_parameters: ExportParametersScanReport for the ScanReport* formats,
+                ExportParametersSbom for SBOM formats, or a plain dict. Defaults to the
+                right type's defaults for file_format.
+
+        Returns:
+            str: exportId
+        """
+        if file_format not in SCA_EXPORT_FILE_FORMATS:
+            raise ValueError(
+                f"file_format must be one of {sorted(SCA_EXPORT_FILE_FORMATS)}, got {file_format!r}"
+            )
+        if export_parameters is None:
+            if file_format in SCA_EXPORT_SBOM_FILE_FORMATS:
+                export_parameters = ExportParametersSbom()
+            elif file_format in SCA_EXPORT_SCAN_REPORT_FILE_FORMATS:
+                export_parameters = ExportParametersScanReport()
+            else:
+                export_parameters = {}
+        if is_dataclass(export_parameters):
+            export_parameters = asdict(export_parameters)
+        url = f"{self.base_url}/export/requests"
+        payload = {
+            "ScanId": scan_id,
+            "FileFormat": file_format,
+            "ExportParameters": export_parameters,
+        }
+        response = self.api_client.call_api("POST", url, json=payload)
+        return response.json()["exportId"]
+
+    def get_scan_report_export_status(self, export_id: str) -> dict:
+        """GET /export/requests?exportId= -- one-shot status check, no waiting.
+
+        Returns:
+            dict: exportId, exportStatus (Pending, Exporting, Completed or Failed),
+            fileUrl (when Completed) and errorMessage.
+        """
+        url = f"{self.base_url}/export/requests"
+        response = self.api_client.call_api("GET", url, params={"exportId": export_id})
+        return response.json()
+
+    def wait_for_scan_report_export(
+        self, export_id: str, max_wait: int = 3600, poll_interval: float = 2
+    ) -> dict:
+        """Poll until the export is Completed. Raises RuntimeError if it Failed and
+        TimeoutError after max_wait seconds. Returns the final status dict."""
+        deadline = time.monotonic() + max_wait
+        while True:
+            status = self.get_scan_report_export_status(export_id)
+            state = status.get("exportStatus")
+            if state == "Completed":
+                logger.info("SCA export %s completed", export_id)
+                return status
+            if state == "Failed":
+                raise RuntimeError(f"SCA export {export_id} failed: {status}")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"SCA export {export_id} not completed within {max_wait}s, last status: {state}"
+                )
+            logger.info("SCA export %s is %s, waiting...", export_id, state)
+            time.sleep(poll_interval)
+
+    def download_scan_report_export(
+        self, export_id: str, path: str = None, timeout: float = None
+    ) -> Union[dict, bytes, str]:
+        """GET /export/requests/{exportId}/download -- download a Completed export.
+
+        Call wait_for_scan_report_export first; a not-yet-ready export may 404.
+
+        Args:
+            export_id (str):
+            path (str): when given, the body is streamed to this file (never held in
+                memory; best for large PDFs) and the path is returned.
+            timeout (float): per-call timeout in seconds for the download.
+
+        Returns:
+            str: ``path`` when path was given.
+            dict: for JSON formats. bytes: for PDF/XML/CSV (decided from Content-Type).
+        """
+        url = f"{self.base_url}/export/requests/{export_id}/download"
+        if path:
+            return self.api_client.download_to("GET", url, path, timeout=timeout)
+        response = self.api_client.call_api("GET", url, timeout=timeout)
+        if "json" in response.headers.get("content-type", "").lower():
+            return response.json()
+        return response.content
+
+    def export_scan_report(
+        self,
+        scan_id: str,
+        file_format: str = "ScanReportPdf",
+        export_parameters: Union[
+            ExportParametersSbom, ExportParametersScanReport, dict
+        ] = None,
+        path: str = None,
+        max_wait: int = 3600,
+        timeout: float = None,
+    ) -> Union[dict, bytes, str]:
+        """Create, wait for and download a scan report in one call -- the replacement for
+        get_scan_reports when the synchronous endpoint times out (HTTP 504) on large scans.
+
+            pdf = export_scan_report(scan_id, "ScanReportPdf")            # bytes
+            export_scan_report(scan_id, "ScanReportPdf", path="r.pdf")   # streamed to disk
+
+        Returns the same types as download_scan_report_export.
+        """
+        export_id = self.create_scan_report_export(scan_id, file_format, export_parameters)
+        logger.info("SCA export %s requested (scan %s, %s)", export_id, scan_id, file_format)
+        self.wait_for_scan_report_export(export_id, max_wait=max_wait)
+        return self.download_scan_report_export(export_id, path=path, timeout=timeout)
 
     def run_file_analysis(
         self, file_path_to_analyze: str, analysis_type: str = "sbom"
@@ -3359,6 +3507,39 @@ def get_sbom_report_creation_status(export_id):
 
 def get_sbom_supported_file_formats():
     return Sca().get_sbom_supported_file_formats()
+
+
+def create_scan_report_export(scan_id, file_format="ScanReportPdf", export_parameters=None):
+    return Sca().create_scan_report_export(
+        scan_id=scan_id, file_format=file_format, export_parameters=export_parameters
+    )
+
+
+def get_scan_report_export_status(export_id):
+    return Sca().get_scan_report_export_status(export_id=export_id)
+
+
+def wait_for_scan_report_export(export_id, max_wait=3600, poll_interval=2):
+    return Sca().wait_for_scan_report_export(
+        export_id=export_id, max_wait=max_wait, poll_interval=poll_interval
+    )
+
+
+def download_scan_report_export(export_id, path=None, timeout=None):
+    return Sca().download_scan_report_export(export_id=export_id, path=path, timeout=timeout)
+
+
+def export_scan_report(
+    scan_id, file_format="ScanReportPdf", export_parameters=None, path=None, max_wait=3600, timeout=None
+):
+    return Sca().export_scan_report(
+        scan_id=scan_id,
+        file_format=file_format,
+        export_parameters=export_parameters,
+        path=path,
+        max_wait=max_wait,
+        timeout=timeout,
+    )
 
 
 def run_file_analysis(file_path_to_analyze, analysis_type="sbom"):
