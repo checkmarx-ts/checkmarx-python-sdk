@@ -105,7 +105,7 @@ class UsersApi:
         """
         url = f"{self.base_url}/{realm}/users"
         response = self.api_client.call_api("POST", url, json=user_representation.to_dict())
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_users_count(
         self,
@@ -259,7 +259,7 @@ class UsersApi:
         """
         url = f"{self.base_url}/{realm}/users/{id}"
         response = self.api_client.call_api("PUT", url, json=user_representation.to_dict())
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_user_by_realm_by_id(
         self,
@@ -281,7 +281,7 @@ class UsersApi:
         """
         url = f"{self.base_url}/{realm}/users/{id}"
         response = self.api_client.call_api("DELETE", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_configured_user_storage_credential_types(
         self,
@@ -523,7 +523,7 @@ class UsersApi:
         }
         url = f"{self.base_url}/{realm}/users/{id}/execute-actions-email"
         response = self.api_client.call_api("PUT", url, params=params)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_federated_identity(
         self,
@@ -571,7 +571,7 @@ class UsersApi:
         """
         url = f"{self.base_url}/{realm}/users/{id}/federated-identity/{provider}"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_federated_identity(
         self,
@@ -822,7 +822,7 @@ class UsersApi:
         }
         url = f"{self.base_url}/{realm}/users/{id}/reset-password-email"
         response = self.api_client.call_api("PUT", url, params=params)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def put_send_verify_email(
         self,
@@ -850,7 +850,7 @@ class UsersApi:
         params = {"client_id": client_id, "redirect_uri": redirect_uri}
         url = f"{self.base_url}/{realm}/users/{id}/send-verify-email"
         response = self.api_client.call_api("PUT", url, params=params)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_sessions(
         self,

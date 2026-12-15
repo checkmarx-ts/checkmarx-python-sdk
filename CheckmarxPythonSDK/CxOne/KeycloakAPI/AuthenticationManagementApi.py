@@ -82,7 +82,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("POST", url,
             json=authenticator_config_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_config_description(
         self, realm: str, provider_id: str
@@ -190,7 +190,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("POST", url,
             json=authentication_execution_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_execution(self, realm: str, execution_id: str) -> bool:
         """
@@ -252,7 +252,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("POST", url,
             json=authenticator_config_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_execution_config(
         self, realm: str, execution_id: str, id: str
@@ -352,7 +352,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("POST", url,
             json=authentication_flow_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_copy(self, realm: str, flow_alias: str) -> bool:
         """
@@ -371,7 +371,7 @@ class AuthenticationManagementApi:
         """
         url = f"{self.base_url}/{realm}/authentication/flows/{flow_alias}/copy"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_executions(self, realm: str, flow_alias: str) -> bool:
         """
@@ -415,7 +415,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("PUT", url,
             json=authentication_execution_info_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_execution(self, realm: str, flow_alias: str) -> bool:
         """
@@ -433,7 +433,7 @@ class AuthenticationManagementApi:
         """
         url = f"{self.base_url}/{realm}/authentication/flows/{flow_alias}/executions/execution"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_flow(self, realm: str, flow_alias: str) -> bool:
         """
@@ -451,7 +451,7 @@ class AuthenticationManagementApi:
         """
         url = f"{self.base_url}/{realm}/authentication/flows/{flow_alias}/executions/flow"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_flow(self, realm: str, id: str) -> AuthenticationFlowRepresentation:
         """
@@ -495,7 +495,7 @@ class AuthenticationManagementApi:
         response = self.api_client.call_api("PUT", url,
             json=authentication_flow_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_flow(self, realm: str, id: str) -> bool:
         """

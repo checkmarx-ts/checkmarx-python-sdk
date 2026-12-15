@@ -95,7 +95,7 @@ class IdentityProvidersApi:
         response = self.api_client.call_api("POST", url,
             json=identity_provider_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_instance(self, realm: str, alias: str) -> IdentityProviderRepresentation:
         """
@@ -140,7 +140,7 @@ class IdentityProvidersApi:
         response = self.api_client.call_api("PUT", url,
             json=identity_provider_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_instance(self, realm: str, alias: str) -> bool:
         """
@@ -158,7 +158,7 @@ class IdentityProvidersApi:
         """
         url = f"{self.base_url}/{realm}/identity-provider/instances/{alias}"
         response = self.api_client.call_api("DELETE", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_export(self, realm: str, alias: str, format: str = None) -> bool:
         """
@@ -292,7 +292,7 @@ class IdentityProvidersApi:
         response = self.api_client.call_api("POST", url,
             json=identity_provider_mapper_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_mapper(
         self, realm: str, alias: str, id: str

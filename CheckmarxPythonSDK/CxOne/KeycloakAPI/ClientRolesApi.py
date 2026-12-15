@@ -74,7 +74,7 @@ class ClientRolesApi:
 
         response = self.api_client.call_api("POST", url, params=params, json=role_representation.to_dict()
         )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_role(
         self, realm: str, id: str, role_name: str
@@ -126,7 +126,7 @@ class ClientRolesApi:
 
         response = self.api_client.call_api("PUT", url, params=params, json=role_representation.to_dict()
         )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_client_role(self, realm: str, id: str, role_name: str) -> bool:
         """
@@ -442,7 +442,7 @@ class ClientRolesApi:
 
         response = self.api_client.call_api("POST", url, params=params, json=role_representation.to_dict()
         )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_role_by_realm_by_role_name(
         self, realm: str, role_name: str
@@ -488,7 +488,7 @@ class ClientRolesApi:
 
         response = self.api_client.call_api("PUT", url, params=params, json=role_representation.to_dict()
         )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_role_by_realm_by_role_name(self, realm: str, role_name: str) -> bool:
         """

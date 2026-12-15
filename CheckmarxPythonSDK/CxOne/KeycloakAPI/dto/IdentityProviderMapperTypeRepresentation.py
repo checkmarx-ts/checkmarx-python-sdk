@@ -44,4 +44,5 @@ class IdentityProviderMapperTypeRepresentation:
         missing = [f for f in required_fields if f not in snake_data]
         if missing:
             raise ValueError(f"missing required field: {missing}")
-        return cls(**snake_data)
+        # ignore keys newer Keycloak versions add that this DTO does not model yet
+        return cls(**{k: v for k, v in snake_data.items() if k in cls.__dataclass_fields__})
