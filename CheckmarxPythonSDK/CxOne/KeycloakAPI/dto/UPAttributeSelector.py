@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Dict, List, Any, Optional
 from inflection import camelize, underscore
 
@@ -23,4 +23,4 @@ class UPAttributeSelector:
         if missing:
             raise ValueError(f"missing required field: {missing}")
         # ignore keys newer Keycloak versions add that this DTO does not model yet
-        return cls(**{k: v for k, v in snake_data.items() if k in cls.__dataclass_fields__})
+        return cls(**{k: v for k, v in snake_data.items() if k in {f.name for f in fields(cls)}})
