@@ -231,7 +231,7 @@ class ClientsApi:
         """
         url = f"{self.base_url}/{realm}/clients/{id}/client-secret/rotated"
         response = self.api_client.call_api("DELETE", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_default_client_scopes(
         self, realm: str, id: str

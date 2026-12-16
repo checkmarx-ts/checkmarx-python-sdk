@@ -55,7 +55,7 @@ class ClientAttributeCertificateApi:
         """
         url = f"{self.base_url}/{realm}/clients/{id}/certificates/{attr}/download"
         response = self.api_client.call_api("POST", url, json=key_store_config.to_dict())
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_generate(
         self, realm: str, id: str, attr: str
@@ -101,7 +101,7 @@ class ClientAttributeCertificateApi:
         """
         url = f"{self.base_url}/{realm}/clients/{id}/certificates/{attr}/generate-and-download"
         response = self.api_client.call_api("POST", url, json=key_store_config.to_dict())
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_upload(self, realm: str, id: str, attr: str) -> CertificateRepresentation:
         """

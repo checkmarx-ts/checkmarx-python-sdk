@@ -155,7 +155,7 @@ class ProtocolMappersApi:
         response = self.api_client.call_api("POST", url,
             json=protocol_mapper_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_scope_protocol_mappers_protocol(
         self, realm: str, id: str, protocol: str
@@ -322,7 +322,7 @@ class ProtocolMappersApi:
         response = self.api_client.call_api("POST", url,
             json=protocol_mapper_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_template_protocol_mappers_protocol(
         self, realm: str, id: str, protocol: str
@@ -489,7 +489,7 @@ class ProtocolMappersApi:
         response = self.api_client.call_api("POST", url,
             json=protocol_mapper_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_protocol_mappers_protocol(
         self, realm: str, id: str, protocol: str

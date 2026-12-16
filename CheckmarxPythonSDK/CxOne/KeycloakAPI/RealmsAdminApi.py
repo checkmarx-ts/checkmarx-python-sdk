@@ -56,7 +56,7 @@ class RealmsAdminApi:
         """
         url = f"{self.base_url}/"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_by_realm(self, realm: str) -> RealmRepresentation:
         """
@@ -95,7 +95,7 @@ class RealmsAdminApi:
         """
         url = f"{self.base_url}/{realm}"
         response = self.api_client.call_api("PUT", url, json=realm_representation.to_dict())
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_by_realm(self, realm: str) -> bool:
         """
@@ -239,7 +239,7 @@ class RealmsAdminApi:
         response = self.api_client.call_api("PUT", url,
             json=client_policies_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_profiles(
         self, realm: str, include_global_profiles: str = None
@@ -281,7 +281,7 @@ class RealmsAdminApi:
         response = self.api_client.call_api("PUT", url,
             json=client_profiles_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_session_stats(self, realm: str) -> List[str]:
         """
@@ -774,7 +774,7 @@ class RealmsAdminApi:
         }
         url = f"{self.base_url}/{realm}/partial-export"
         response = self.api_client.call_api("POST", url, params=params)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_partial_import(self, realm: str) -> bool:
         """
@@ -791,7 +791,7 @@ class RealmsAdminApi:
         """
         url = f"{self.base_url}/{realm}/partialImport"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def post_push_revocation_by_realm(self, realm: str) -> GlobalRequestResult:
         """
@@ -843,7 +843,7 @@ class RealmsAdminApi:
         """
         url = f"{self.base_url}/{realm}/testSMTPConnection"
         response = self.api_client.call_api("POST", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_users_management_permissions(
         self, realm: str

@@ -50,7 +50,7 @@ class ClientScopesApi:
         response = self.api_client.call_api("POST", url,
             json=client_scope_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_scope(self, realm: str, id: str) -> ClientScopeRepresentation:
         """
@@ -94,7 +94,7 @@ class ClientScopesApi:
         response = self.api_client.call_api("PUT", url,
             json=client_scope_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_client_scope(self, realm: str, id: str) -> bool:
         """
@@ -112,7 +112,7 @@ class ClientScopesApi:
         """
         url = f"{self.base_url}/{realm}/client-scopes/{id}"
         response = self.api_client.call_api("DELETE", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_templates(self, realm: str) -> List[ClientScopeRepresentation]:
         """
@@ -152,7 +152,7 @@ class ClientScopesApi:
         response = self.api_client.call_api("POST", url,
             json=client_scope_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def get_client_template(self, realm: str, id: str) -> ClientScopeRepresentation:
         """
@@ -196,7 +196,7 @@ class ClientScopesApi:
         response = self.api_client.call_api("PUT", url,
             json=client_scope_representation.to_dict(),
             )
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
 
     def delete_client_template(self, realm: str, id: str) -> bool:
         """
@@ -214,4 +214,4 @@ class ClientScopesApi:
         """
         url = f"{self.base_url}/{realm}/client-templates/{id}"
         response = self.api_client.call_api("DELETE", url)
-        return response.status_code == 200
+        return response.status_code in (200, 201, 204)
