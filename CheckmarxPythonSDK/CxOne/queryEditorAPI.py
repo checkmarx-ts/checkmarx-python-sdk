@@ -3,6 +3,7 @@ from CheckmarxPythonSDK.api_client import ApiClient
 from CheckmarxPythonSDK.CxOne.config import construct_configuration
 from CheckmarxPythonSDK.utilities.compat import OK, NO_CONTENT
 from typing import List
+from urllib.parse import quote
 from .dto import (
     ResultsSummaryTree,
     ResultsResponse,
@@ -166,6 +167,39 @@ class QueryEditorAPI(object):
         response = self.api_client.call_api(method="POST", url=url, json={})
         return response.json()
 
+    def get_results_table_layout(self, session_id: str) -> dict:
+        """
+        Column definition of the results table (POST .../layout/resultsTable).
+
+        Args:
+            session_id (str):
+
+        Returns:
+            dict
+        """
+        url = f"{self.base_url}/sessions/{session_id}/layout/resultsTable"
+        response = self.api_client.call_api(method="POST", url=url, json={})
+        return response.json()
+
+    def get_audit_session_source_file(self, session_id: str, file_path: str) -> str:
+        """
+        Content of one source file of the scanned project
+        (GET .../sources/{url-encoded path}, answered as text/plain).
+
+        Args:
+            session_id (str):
+            file_path (str): the key from the sources tree, e.g. "/memcpu.py".
+
+        Returns:
+            str
+        """
+        url = (
+            f"{self.base_url}/sessions/{session_id}"
+            f"/sources/{quote(file_path, safe='')}"
+        )
+        response = self.api_client.call_api(method="GET", url=url)
+        return response.text
+
     def get_edit_query_layout(self, session_id: str, query: dict) -> dict:
         """
         Form definition of the "edit query" dialog (POST .../layout/editQuery).
@@ -262,13 +296,24 @@ class QueryEditorAPI(object):
         return AsyncRequestResponse.from_dict(response.json())
 
     def update_specified_query_metadata(
-        self, severity: str, session_id: str, editor_query_id: str
+        self,
+        severity: str,
+        session_id: str,
+        editor_query_id: str,
+        cwe: int = None,
+        executable: bool = None,
+        description: int = None,
     ) -> AsyncRequestResponse:
         """
+        Update a query's metadata (PUT .../queries/{key}/metadata).
+
         Args:
-            severity (str):
+            severity (str): e.g. "Info", "Low", "Medium", "High".
             session_id (str):
-            editor_query_id (str):
+            editor_query_id (str): the base32 query key from the queries tree.
+            cwe (int): new CWE id, optional.
+            executable (bool): optional.
+            description (int): optional.
 
         Returns:
             AsyncRequestResponse
@@ -277,9 +322,14 @@ class QueryEditorAPI(object):
             f"{self.base_url}/sessions/{session_id}"
             f"/queries/{editor_query_id}/metadata"
         )
-        response = self.api_client.call_api(
-            method="PUT", url=url, json={"severity": severity}
-        )
+        body = {"severity": severity}
+        if cwe is not None:
+            body["cwe"] = cwe
+        if executable is not None:
+            body["executable"] = executable
+        if description is not None:
+            body["description"] = description
+        response = self.api_client.call_api(method="PUT", url=url, json=body)
         return AsyncRequestResponse.from_dict(response.json())
 
     def update_multiple_query_sources(
@@ -289,7 +339,7 @@ class QueryEditorAPI(object):
         response = self.api_client.call_api(
             method="PUT",
             url=url,
-            json=[asdict(item) for item in data],
+            json=[item.to_dict() for item in data],
         )
         return AsyncRequestResponse.from_dict(response.json())
 
@@ -300,18 +350,26 @@ class QueryEditorAPI(object):
         response = self.api_client.call_api(
             method="POST",
             url=url,
-            json=[asdict(item) for item in data],
+            json=[item.to_dict() for item in data],
         )
         return AsyncRequestResponse.from_dict(response.json())
 
     def execute_the_queries_on_the_audit_session_scanned_project(
         self, data: List[AuditQuery], session_id: str
     ) -> AsyncRequestResponse:
+        """
+        Run queries on the session's scanned project (POST .../queries/run).
+
+        Call ``scan_the_audit_session_sources`` and wait for its request to
+        finish first; otherwise the run ends with status ``Failed`` (code 804).
+        The returned ``id`` is the run id: pass it as ``run_id`` to
+        ``get_all_results_data_summary_tree_for_all_the_session_runs``.
+        """
         url = f"{self.base_url}/sessions/{session_id}/queries/run"
         response = self.api_client.call_api(
             method="POST",
             url=url,
-            json=[asdict(item) for item in data],
+            json=[item.to_dict() for item in data],
         )
         return AsyncRequestResponse.from_dict(response.json())
 
@@ -429,7 +487,14 @@ class QueryEditorAPI(object):
             List[QueryBuilderMessage]
         """
         url = f"{self.base_url}/sessions/{session_id}/gpt"
-        response = self.api_client.call_api(method="GET", url=url)
+        try:
+            response = self.api_client.call_api(method="GET", url=url)
+        except ValueError as e:
+            # an empty history is answered 204, which the shared api_client
+            # treats as an error for GET requests
+            if e.args and e.args[0] == "HttpStatusCode: 204":
+                return []
+            raise
         return [
             QueryBuilderMessage.from_dict(item)
             for item in (response.json() or [])
@@ -512,6 +577,16 @@ def get_create_query_layout(session_id: str) -> dict:
     return QueryEditorAPI().get_create_query_layout(session_id=session_id)
 
 
+def get_results_table_layout(session_id: str) -> dict:
+    return QueryEditorAPI().get_results_table_layout(session_id=session_id)
+
+
+def get_audit_session_source_file(session_id: str, file_path: str) -> str:
+    return QueryEditorAPI().get_audit_session_source_file(
+        session_id=session_id, file_path=file_path
+    )
+
+
 def get_edit_query_layout(session_id: str, query: dict) -> dict:
     return QueryEditorAPI().get_edit_query_layout(
         session_id=session_id, query=query
@@ -552,12 +627,20 @@ def delete_a_specified_custom_or_overridden_query(
 
 
 def update_specified_query_metadata(
-    severity: str, session_id: str, editor_query_id: str
+    severity: str,
+    session_id: str,
+    editor_query_id: str,
+    cwe: int = None,
+    executable: bool = None,
+    description: int = None,
 ) -> AsyncRequestResponse:
     return QueryEditorAPI().update_specified_query_metadata(
         severity=severity,
         session_id=session_id,
         editor_query_id=editor_query_id,
+        cwe=cwe,
+        executable=executable,
+        description=description,
     )
 
 
@@ -608,7 +691,7 @@ def cancel_the_specified_request_execution(
 
 def get_all_results_data_summary_tree_for_all_the_session_runs(
     session_id: str,
-    run_id: str,
+    run_id: str = None,
     hide_empty: bool = False,
 ) -> List[ResultsSummaryTree]:
     return QueryEditorAPI().get_all_results_data_summary_tree_for_all_the_session_runs(

@@ -8,6 +8,7 @@ from CheckmarxPythonSDK.CxOne.dto import (
     CreateQueryRequest,
     QueryRequest,
     SessionRequest,
+    AuditQuery,
 )
 
 
@@ -136,3 +137,65 @@ def test_layouts_post_expected_bodies(api):
     api.get_edit_query_layout("sid", query)
     kw = last_call(api)
     assert kw["url"].endswith("/sessions/sid/layout/editQuery") and kw["json"] == query
+
+
+def test_run_validate_and_source_bodies_omit_unset_fields(api):
+    api.api_client.call_api.return_value = fake_response(
+        200, {"id": "e0f3fe44-bbb9-45e5-bfb3-5a69791fbd6f"})
+    # the UI runs a query as [{"id": "<key>"}]; "source": null made the run fail (804)
+    api.execute_the_queries_on_the_audit_session_scanned_project([AuditQuery(id="K")], "sid")
+    kw = last_call(api)
+    assert kw["url"].endswith("/sessions/sid/queries/run") and kw["json"] == [{"id": "K"}]
+    api.validate_the_queries_provided([AuditQuery(id="K")], "sid")
+    assert last_call(api)["json"] == [{"id": "K"}]
+    api.update_multiple_query_sources([AuditQuery(id="K", source="result = All.NewCxList();")], "sid")
+    assert last_call(api)["json"] == [{"id": "K", "source": "result = All.NewCxList();"}]
+
+
+def test_update_metadata_can_set_cwe(api):
+    api.api_client.call_api.return_value = fake_response(
+        200, {"id": "ca775bf5-dd74-4e6c-a94a-f92718b01f91"})
+    api.update_specified_query_metadata("Low", "sid", "KEY", cwe=121, executable=True, description=0)
+    kw = last_call(api)
+    assert kw["method"] == "PUT" and kw["url"].endswith("/sessions/sid/queries/KEY/metadata")
+    assert kw["json"] == {"severity": "Low", "cwe": 121, "executable": True, "description": 0}
+    api.update_specified_query_metadata("Medium", "sid", "KEY")
+    assert last_call(api)["json"] == {"severity": "Medium"}
+
+
+def test_source_file_is_url_encoded_text(api):
+    resp = fake_response(200)
+    resp.text = '"""Memory measurement"""\nimport sys\n'
+    api.api_client.call_api.return_value = resp
+    text = api.get_audit_session_source_file("sid", "/memcpu.py")
+    assert last_call(api)["url"] == "https://x/api/query-editor/sessions/sid/sources/%2Fmemcpu.py"
+    assert text.startswith('"""Memory')
+
+
+def test_results_table_layout(api):
+    api.api_client.call_api.return_value = fake_response(
+        200, {"properties": [{"title": "Source File", "key": "sourceFile"}], "dependencies": []})
+    out = api.get_results_table_layout("sid")
+    kw = last_call(api)
+    assert kw["method"] == "POST" and kw["url"].endswith("/sessions/sid/layout/resultsTable") and kw["json"] == {}
+    assert out["properties"][0]["key"] == "sourceFile"
+
+
+def test_results_summary_tree_run_id_is_optional(api):
+    from CheckmarxPythonSDK.CxOne.queryEditorAPI import get_all_results_data_summary_tree_for_all_the_session_runs as f
+    import inspect
+    assert inspect.signature(f).parameters["run_id"].default is None
+    api.api_client.call_api.return_value = fake_response(200, [{
+        "isLeaf": False, "title": "Run 1", "key": "r", "children": [{
+            "isLeaf": True, "title": "Weak_Post_Quantum_Cryptography (16)", "key": "751077d4",
+            "data": {"severity": "low"}, "children": []}]}])
+    tree = api.get_all_results_data_summary_tree_for_all_the_session_runs("sid", run_id="r")
+    assert tree[0].children[0].data == {"severity": "low"}
+
+
+def test_empty_query_builder_history_is_an_empty_list(api):
+    api.api_client.call_api.side_effect = ValueError("HttpStatusCode: 204", "ErrorMessage: ")
+    assert api.get_query_builder_history("sid") == []
+    api.api_client.call_api.side_effect = ValueError("HttpStatusCode: 500", "ErrorMessage: boom")
+    with pytest.raises(ValueError):
+        api.get_query_builder_history("sid")

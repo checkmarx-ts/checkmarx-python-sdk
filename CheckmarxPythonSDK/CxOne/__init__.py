@@ -451,6 +451,8 @@ from .queryEditorAPI import (
     get_audit_session_sources,
     get_create_query_layout,
     get_edit_query_layout,
+    get_results_table_layout,
+    get_audit_session_source_file,
     get_query_editor_queries,
     get_data_of_a_specified_query,
     delete_a_specified_custom_or_overridden_query,
