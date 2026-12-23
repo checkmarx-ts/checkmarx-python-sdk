@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from typing import List
+from .ResultNode import ResultNode
 
 
 @dataclass
@@ -16,6 +18,7 @@ class ResultResponse:
     destination_type: str
     state: str
     path_size: int
+    nodes: List[ResultNode] = None  # only returned when a single vulnerability is read
 
     @classmethod
     def from_dict(cls, item: dict) -> "ResultResponse":
@@ -33,4 +36,5 @@ class ResultResponse:
             destination_type=item.get("destinationType"),
             state=item.get("state"),
             path_size=item.get("pathSize"),
+            nodes=[ResultNode.from_dict(n) for n in item["nodes"]] if item.get("nodes") is not None else None,
         )

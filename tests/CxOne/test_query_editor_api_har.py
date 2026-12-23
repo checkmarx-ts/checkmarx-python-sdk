@@ -199,3 +199,63 @@ def test_empty_query_builder_history_is_an_empty_list(api):
     api.api_client.call_api.side_effect = ValueError("HttpStatusCode: 500", "ErrorMessage: boom")
     with pytest.raises(ValueError):
         api.get_query_builder_history("sid")
+
+
+def test_attack_vector_keeps_nodes(api):
+    api.api_client.call_api.return_value = fake_response(200, {
+        "vulnerabilityId": "eb4545b8", "state": "", "pathSize": 1,
+        "nodes": [{"name": "generate_private_key", "language": "python",
+                   "fullName": "rsa.generate_private_key", "typeName": "generate_private_key",
+                   "line": 30, "startColumn": 19, "endColumn": 39,
+                   "domType": "MethodInvokeExpr", "nodeId": 10764, "fileId": "/pdf_sign.py"}],
+        "sourceFile": "/pdf_sign.py", "sourceLine": 30, "sourceId": 10764,
+        "sourceName": "generate_private_key", "sourceType": "MethodInvokeExpr",
+        "destinationFile": "/pdf_sign.py", "destinationLine": 30, "destinationId": 10764,
+        "destinationName": "generate_private_key", "destinationType": "MethodInvokeExpr"})
+    r = api.get_specified_vulnerability_data_such_as_attack_vector("sid", "rid", "vid")
+    assert len(r.nodes) == 1
+    n = r.nodes[0]
+    assert (n.name, n.full_name, n.line, n.start_column, n.end_column) == (
+        "generate_private_key", "rsa.generate_private_key", 30, 19, 39)
+    assert (n.dom_type, n.node_id, n.file_id) == ("MethodInvokeExpr", 10764, "/pdf_sign.py")
+
+
+def test_vulnerability_list_items_have_no_nodes(api):
+    from CheckmarxPythonSDK.CxOne.dto import ResultsResponse
+    r = ResultsResponse.from_dict({"data": [{"vulnerabilityId": "v", "sourceFile": "/a.py"}], "totalCount": 1})
+    assert r.data[0].nodes is None
+
+
+def test_override_body_matches_ui(api):
+    # as sent by the UI to override Check_HSTS_Configuration at tenant level
+    api.api_client.call_api.return_value = fake_response(
+        200, {"id": "42bb306e-6669-47fe-b95f-e75cd481dd21"})
+    api.create_or_override_query(CreateQueryRequest(
+        name="Check_HSTS_Configuration", language="Python", group="General",
+        severity="Info", executable=False, cwe=0, id="IN4C2UDZ", level="tenant",
+        path="queries/Python/General/Check_HSTS_Configuration/Check_HSTS_Configuration.cs",
+        description=0, sast_id=5414, presets=[]), "sid")
+    assert last_call(api)["json"] == {
+        "cwe": 0, "executable": False, "description": 0, "language": "Python",
+        "group": "General", "severity": "Info", "sastId": 5414, "presets": [],
+        "id": "IN4C2UDZ", "name": "Check_HSTS_Configuration", "level": "tenant",
+        "path": "queries/Python/General/Check_HSTS_Configuration/Check_HSTS_Configuration.cs"}
+
+
+def test_override_of_builds_body_from_a_read_query(api):
+    api.api_client.call_api.return_value = fake_response(200, {
+        "id": "IN4C2UDZ", "name": "Check_HSTS_Configuration", "level": "Cx",
+        "path": "queries/Python/General/Check_HSTS_Configuration/Check_HSTS_Configuration.cs",
+        "source": "", "metadata": {"cwe": 0, "executable": False, "description": 0,
+                                   "language": "Python", "group": "General", "severity": "Info",
+                                   "sastId": 5414, "presets": []}})
+    q = api.get_data_of_a_specified_query("sid", "IN4C2UDZ", True, False)
+    body = CreateQueryRequest.override_of(q).to_dict()
+    assert body["id"] == "IN4C2UDZ" and body["level"] == "tenant" and body["sastId"] == 5414
+    assert body["path"].endswith("Check_HSTS_Configuration.cs") and body["cwe"] == 0
+    assert body["presets"] == []
+
+
+def test_plain_create_body_has_no_override_fields():
+    assert set(CreateQueryRequest("q", "Python", "G", cwe=1).to_dict()) == {
+        "name", "language", "group", "severity", "executable", "cwe"}

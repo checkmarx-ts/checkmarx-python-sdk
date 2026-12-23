@@ -112,8 +112,11 @@ class QueryEditorAPI(object):
         self, data: CreateQueryRequest, session_id: str
     ) -> AsyncRequestResponse:
         """
-        Create a custom query (POST /api/query-editor/sessions/{id}/queries),
-        optionally with a CWE. The request body is ``{name, language, group,
+        Create a custom query, or override an existing one, in the session
+        (POST /api/query-editor/sessions/{id}/queries). A new query can carry
+        a CWE; to override a query pass ``CreateQueryRequest.override_of(query)``
+        (the UI sends the query's full metadata plus its ``id``, ``level`` and
+        ``path``) and then set the new source with ``update_multiple_query_sources``. The request body is ``{name, language, group,
         severity, executable, cwe}``; the query source is set separately with
         ``update_multiple_query_sources``.
 
