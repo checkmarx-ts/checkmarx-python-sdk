@@ -294,6 +294,8 @@ from .QueryDescription import QueryDescription
 from .QueryDescriptionSampleCode import QueryDescriptionSampleCode
 from .QueryDetails import QueryDetails
 from .QueryRequest import QueryRequest
+from .CreateQueryRequest import CreateQueryRequest
+from .QueryMetadata import QueryMetadata
 from .QueryResponse import QueryResponse
 from .QueryResult import QueryResult
 from .QuerySearch import QuerySearch
@@ -305,6 +307,7 @@ from .Resource import Resource
 from .ResourcesResponse import ResourcesResponse
 from .ResourceType import ResourceType
 from .Result import Result
+from .ResultNode import ResultNode
 from .ResultNode import ResultNode
 from .ResultResponse import ResultResponse
 from .ResultsResponse import ResultsResponse
