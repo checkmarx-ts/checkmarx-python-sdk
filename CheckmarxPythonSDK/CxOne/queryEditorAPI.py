@@ -10,7 +10,7 @@ from .dto import (
     DebugMessageResponse,
     AsyncRequestResponse,
     QueriesTree,
-    QueryRequest,
+    CreateQueryRequest,
     SessionRequest,
     SessionResponse,
     QueryResponse,
@@ -62,7 +62,8 @@ class QueryEditorAPI(object):
         """
         url = f"{self.base_url}/sessions/{session_id}"
         response = self.api_client.call_api(method="PATCH", url=url)
-        return response.status_code == NO_CONTENT
+        # the server answers 200 with an empty body (older docs said 204)
+        return response.status_code in (OK, NO_CONTENT)
 
     def delete_audit_session_with_specific_id(
         self, session_id: str
@@ -107,22 +108,81 @@ class QueryEditorAPI(object):
         return AsyncRequestResponse.from_dict(response.json())
 
     def create_or_override_query(
-        self, data: QueryRequest, session_id: str
+        self, data: CreateQueryRequest, session_id: str
     ) -> AsyncRequestResponse:
         """
+        Create a custom query (POST /api/query-editor/sessions/{id}/queries),
+        optionally with a CWE. The request body is ``{name, language, group,
+        severity, executable, cwe}``; the query source is set separately with
+        ``update_multiple_query_sources``.
+
         Args:
-            data (QueryRequest):
+            data (CreateQueryRequest):
             session_id (str):
 
         Returns:
-            AsyncRequestResponse
+            AsyncRequestResponse: ``id`` is the id of the new query (a UUID, not
+            the base32 key used in the queries tree).
         """
+        if not isinstance(data, CreateQueryRequest):
+            raise TypeError(
+                "create_or_override_query expects a CreateQueryRequest "
+                "(name, language, group, severity, executable, cwe); the "
+                "old QueryRequest(path, name, source, metadata) body is rejected "
+                "by the server with 400/792"
+            )
         url = f"{self.base_url}/sessions/{session_id}/queries"
         response = self.api_client.call_api(
-            method="POST", url=url,
-            json={k: v for k, v in asdict(data).items() if v is not None}
+            method="POST", url=url, json=data.to_dict()
         )
         return AsyncRequestResponse.from_dict(response.json())
+
+    def get_audit_session_sources(self, session_id: str) -> List[QueriesTree]:
+        """
+        Source files of the scanned project in the session (GET .../sources).
+
+        Args:
+            session_id (str):
+
+        Returns:
+            List[QueriesTree]
+        """
+        url = f"{self.base_url}/sessions/{session_id}/sources"
+        response = self.api_client.call_api(method="GET", url=url)
+        return [QueriesTree.from_dict(item) for item in (response.json() or [])]
+
+    def get_create_query_layout(self, session_id: str) -> dict:
+        """
+        Form definition of the "create query" dialog (POST .../layout/createQuery):
+        field names, validation rules and the allowed languages, groups and severities.
+
+        Args:
+            session_id (str):
+
+        Returns:
+            dict
+        """
+        url = f"{self.base_url}/sessions/{session_id}/layout/createQuery"
+        response = self.api_client.call_api(method="POST", url=url, json={})
+        return response.json()
+
+    def get_edit_query_layout(self, session_id: str, query: dict) -> dict:
+        """
+        Form definition of the "edit query" dialog (POST .../layout/editQuery).
+
+        Args:
+            session_id (str):
+            query (dict): the query's metadata as returned by
+                ``GET .../queries/{key}?includeMetadata=true`` (``cwe``, ``executable``,
+                ``language``, ``group``, ``severity``, ``sastId``, ``presets``, ``id``,
+                ``name``, ``level``, ``path``).
+
+        Returns:
+            dict
+        """
+        url = f"{self.base_url}/sessions/{session_id}/layout/editQuery"
+        response = self.api_client.call_api(method="POST", url=url, json=query)
+        return response.json()
 
     def get_query_editor_queries(
         self,
@@ -437,10 +497,24 @@ def scan_the_audit_session_sources(
 
 
 def create_or_override_query(
-    data: QueryRequest, session_id: str
+    data: CreateQueryRequest, session_id: str
 ) -> AsyncRequestResponse:
     return QueryEditorAPI().create_or_override_query(
         data=data, session_id=session_id
+    )
+
+
+def get_audit_session_sources(session_id: str) -> List[QueriesTree]:
+    return QueryEditorAPI().get_audit_session_sources(session_id=session_id)
+
+
+def get_create_query_layout(session_id: str) -> dict:
+    return QueryEditorAPI().get_create_query_layout(session_id=session_id)
+
+
+def get_edit_query_layout(session_id: str, query: dict) -> dict:
+    return QueryEditorAPI().get_edit_query_layout(
+        session_id=session_id, query=query
     )
 
 

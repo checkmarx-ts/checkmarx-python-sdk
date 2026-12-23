@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from .Metadata import Metadata
+from .QueryMetadata import QueryMetadata
 
 
 @dataclass
@@ -9,7 +9,7 @@ class QueryResponse:
     level: str = None
     path: str = None
     source: str = None
-    metadata: Metadata = None
+    metadata: QueryMetadata = None
 
     @classmethod
     def from_dict(cls, item: dict) -> "QueryResponse":
@@ -19,5 +19,5 @@ class QueryResponse:
             level=item.get("level"),
             path=item.get("path"),
             source=item.get("source"),
-            metadata=Metadata.from_dict(item["metadata"]) if item.get("metadata") else None,
+            metadata=QueryMetadata.from_dict(item["metadata"]) if item.get("metadata") else None,
         )
