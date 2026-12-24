@@ -10,6 +10,10 @@ logger = logging.getLogger(__name__)
 from .configuration import Configuration
 from .rate_limiter import RateLimiter
 from .__version__ import __version__
+from CheckmarxPythonSDK.utilities.response_guard import (
+    guard_response,
+    MAX_DECODED_SIZE_EXTENSION,
+)
 from CheckmarxPythonSDK.utilities.compat import (
     OK,
     UNAUTHORIZED,
@@ -45,6 +49,9 @@ def create_session(configuration: Configuration) -> httpx.Client:
         ),
         follow_redirects=True,
         headers={"User-Agent": f"checkmarx-python-sdk/{__version__}"},
+        # reject stacked Content-Encoding layers and enforce the decoded-size
+        # limit of a request (decompression-bomb protection)
+        event_hooks={"response": [guard_response]},
     )
 
 
@@ -304,11 +311,18 @@ class ApiClient:
         auth=None,
         headers: dict = None,
         timeout: Union[float, None] = None,
+        max_decoded_size: Union[int, None] = None,
     ):
         """Send a request.
 
         ``timeout`` overrides ``configuration.timeout`` for this call only, e.g.
         for large report downloads that need longer than ordinary requests.
+
+        ``max_decoded_size`` overrides ``configuration.max_decoded_response_size``
+        for this call: the largest decoded response body in bytes. A bigger
+        response raises ``ResponseTooLargeError`` (a ``ValueError``) instead of
+        being read into memory; ``0`` disables the limit. For bodies that really
+        are huge use ``download_to``, which streams to disk.
         """
         # Acquire token for rate limiting
         if not self.rate_limiter.acquire():
@@ -332,6 +346,13 @@ class ApiClient:
             auth=auth,
             timeout=self.configuration.timeout if timeout is None else timeout,
             headers=headers,
+            extensions={
+                MAX_DECODED_SIZE_EXTENSION: (
+                    self.configuration.max_decoded_response_size
+                    if max_decoded_size is None
+                    else max_decoded_size
+                )
+            },
         )
         # Note: check_response() runs in the @retry wrapper after the retry
         # decision, so 429/5xx responses reach the retry logic instead of
