@@ -21,6 +21,7 @@ def construct_configuration() -> Configuration:
         "proxy": None,
         "logging_level": "INFO",
         "max_retries": 3,
+        "max_decoded_response_size": 512 * 1024 * 1024,
         "rate_limit_capacity": 20000,
         "rate_limit_period": 300,
         "rate_limit_refill_rate": None,
@@ -46,6 +47,7 @@ def construct_configuration() -> Configuration:
         proxy=config.get("proxy"),
         logging_level=config.get("logging_level"),
         max_retries=int(config.get("max_retries")),
+        max_decoded_response_size=int(config.get("max_decoded_response_size")),
         rate_limit_capacity=int(config.get("rate_limit_capacity")),
         rate_limit_period=int(config.get("rate_limit_period")),
         rate_limit_refill_rate=(
